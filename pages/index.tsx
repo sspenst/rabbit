@@ -8,11 +8,12 @@ import { toast } from 'react-hot-toast';
 import { AudioFeature, audioFeatureDescriptions, AudioFeatureState } from '../components/audioFeature';
 import Header from '../components/header';
 import ImageModal from '../components/imageModal';
+import SignIn from '../components/signIn';
 import SkeletonTrack from '../components/skeletonTrack';
 import TrackComponent, { TrackActions } from '../components/trackComponent';
 import { AppContext } from '../contexts/appContext';
 import { MainContext } from '../contexts/mainContext';
-import { pauseTrack, playTrack } from '../helpers/audioControls';
+import { pauseTrack, playTrack, resetPlayback } from '../helpers/audioControls';
 import { EnrichedTrack, EnrichedTrackData, enrichTracks, hydrateRecommendations, hydrateTracks } from '../helpers/enrichTrack';
 
 // Development-mode Spotify apps can request at most 10 search results per page.
@@ -49,7 +50,7 @@ export default function Home() {
     { property: 'valence', state: AudioFeatureState.NONE },
   ]);
   const [isSearching, setIsSearching] = useState(true);
-  const { setUser, signIn, spotifyApi, user } = useContext(MainContext);
+  const { isAccountActive, setUser, signIn, spotifyApi, user } = useContext(MainContext);
   const [previewTrack, setPreviewTrack] = useState<EnrichedTrack | null>();
   const [results, setResults] = useState<EnrichedTrack[]>();
   const [view, setView] = useState<ViewState>({ key: '', kind: 'liked', title: 'Liked Songs' });
@@ -72,6 +73,7 @@ export default function Home() {
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const searchGeneration = useRef(0);
+  const lifecycleGeneration = useRef(0);
   const searchOffset = useRef(0);
   const loadedRouteRef = useRef<string | undefined>(undefined);
 
@@ -79,7 +81,7 @@ export default function Home() {
   useEffect(() => { playerRef.current = previewTrack; }, [previewTrack]);
 
   const searchTracks = useCallback(async (q = '', append = false) => {
-    if (spotifyApi === undefined || (append && isSearchingRef.current)) {
+    if (!isAccountActive() || spotifyApi === undefined || (append && isSearchingRef.current)) {
       return;
     }
 
@@ -107,12 +109,18 @@ export default function Home() {
         }
 
         const page = await spotifyApi.currentUser.tracks.savedTracks(savedTracksLimit, offset);
+
+        if (!isAccountActive() || generation !== searchGeneration.current) return;
+
         const rawTracks = page.items.map(item => item.track) as Track[];
 
         tracks = await enrichTracks(rawTracks, spotifyApi);
         moreTracksAvailable = page.next !== null;
       } else if (spotifyApi) {
         const response = await spotifyApi.search(q, ['track'], undefined, searchLimit, offset);
+
+        if (!isAccountActive() || generation !== searchGeneration.current) return;
+
         const rawTracks = response.tracks.items as Track[];
 
         tracks = await enrichTracks(rawTracks, spotifyApi);
@@ -136,7 +144,7 @@ export default function Home() {
       }
 
       // Ignore a response from a previous query if the user has searched again.
-      if (generation !== searchGeneration.current) {
+      if (!isAccountActive() || generation !== searchGeneration.current) {
         return;
       }
 
@@ -150,7 +158,7 @@ export default function Home() {
 
       setHasMore(moreTracksAvailable);
     } catch (error) {
-      if (generation === searchGeneration.current) {
+      if (isAccountActive() && generation === searchGeneration.current) {
         setResults([]);
         setHasMore(false);
         const message = error instanceof Error ? error.message : '';
@@ -160,12 +168,12 @@ export default function Home() {
           message || 'Spotify search is temporarily unavailable.');
       }
     } finally {
-      if (generation === searchGeneration.current) {
+      if (isAccountActive() && generation === searchGeneration.current) {
         isSearchingRef.current = false;
         setIsSearching(false);
       }
     }
-  }, [spotifyApi]);
+  }, [isAccountActive, spotifyApi]);
 
   useEffect(() => {
     const loadMoreElement = loadMoreRef.current;
@@ -187,7 +195,12 @@ export default function Home() {
     return () => observer.disconnect();
   }, [hasMore, isSearching, results, search, searchTracks, view.kind]);
 
-  useEffect(() => () => clearTimeout(searchDebounce.current), []);
+  useEffect(() => () => {
+    clearTimeout(searchDebounce.current);
+    searchGeneration.current += 1;
+    lifecycleGeneration.current += 1;
+    resetPlayback();
+  }, []);
 
   function resetAudioFeatures() {
     setAudioFeatures(previous => previous.map(feature => ({ ...feature, state: AudioFeatureState.NONE })));
@@ -226,6 +239,8 @@ export default function Home() {
   }, [previewTrack]);
 
   async function getRecommendations() {
+    if (!isAccountActive()) return;
+
     // Prevent an in-flight search page from replacing these recommendations.
     const generation = ++searchGeneration.current;
 
@@ -299,7 +314,7 @@ export default function Home() {
 
         const body = await response.json() as { tracks: EnrichedTrackData[] };
 
-        if (generation !== searchGeneration.current) {
+        if (!isAccountActive() || generation !== searchGeneration.current) {
           return;
         }
 
@@ -321,6 +336,8 @@ export default function Home() {
       } else {
         const trackById = await spotifyApi.tracks.get(id);
 
+        if (!isAccountActive() || generation !== searchGeneration.current) return;
+
         if (!trackById) {
           await router.push('/', undefined, { shallow: true });
 
@@ -329,6 +346,8 @@ export default function Home() {
 
         track = (await enrichTracks([trackById], spotifyApi))[0];
       }
+
+      if (!isAccountActive() || generation !== searchGeneration.current) return;
 
       const audioFeatureParams: Record<string, number> = {};
 
@@ -355,9 +374,11 @@ export default function Home() {
         ...audioFeatureParams,
       } as RecommendationsRequest);
 
+      if (!isAccountActive() || generation !== searchGeneration.current) return;
+
       const newRecommendations = await enrichTracks(recommendations.tracks as Track[], spotifyApi);
 
-      if (generation !== searchGeneration.current) {
+      if (!isAccountActive() || generation !== searchGeneration.current) {
         return;
       }
 
@@ -371,12 +392,12 @@ export default function Home() {
       setResults(newRecommendations);
       recordDiscovery(key, track.name, newRecommendations);
     } catch (error) {
-      if (generation === searchGeneration.current) {
+      if (isAccountActive() && generation === searchGeneration.current) {
         setResults([]);
         setSearchError(error instanceof Error ? error.message : 'Spotify recommendations are temporarily unavailable.');
       }
     } finally {
-      if (generation === searchGeneration.current) {
+      if (isAccountActive() && generation === searchGeneration.current) {
         setHasMore(false);
         isSearchingRef.current = false;
         setIsSearching(false);
@@ -405,7 +426,7 @@ export default function Home() {
 
     if (spotifyApi && user === undefined) {
       void spotifyApi.currentUser.profile().then(profile => {
-        if (!cancelled) {
+        if (!cancelled && isAccountActive()) {
           setUser(profile);
         }
       });
@@ -441,6 +462,8 @@ export default function Home() {
   }, [router.isReady, router.asPath, spotifyApi]);
 
   async function saveTrack(track: EnrichedTrack) {
+    if (!isAccountActive()) return;
+
     if (!spotifyApi) {
       signIn();
 
@@ -448,12 +471,24 @@ export default function Home() {
     }
 
     setSavingTrackId(track.id);
+    const generation = lifecycleGeneration.current;
 
-    if (track.saved) {
-      await spotifyApi?.currentUser.tracks.removeSavedTracks([track.id]);
-    } else {
-      await spotifyApi?.currentUser.tracks.saveTracks([track.id]);
+    try {
+      if (track.saved) {
+        await spotifyApi.currentUser.tracks.removeSavedTracks([track.id]);
+      } else {
+        await spotifyApi.currentUser.tracks.saveTracks([track.id]);
+      }
+    } catch {
+      if (isAccountActive() && generation === lifecycleGeneration.current) {
+        toast.error('Could not update Liked Songs. Please try again.');
+        setSavingTrackId(undefined);
+      }
+
+      return;
     }
+
+    if (!isAccountActive() || generation !== lifecycleGeneration.current) return;
 
     toast.dismiss();
     toast.success(track.saved ? 'Removed from Liked Songs' : 'Added to Liked Songs');
@@ -622,25 +657,27 @@ export default function Home() {
           <button aria-current={!searchOpen && view.kind === 'liked' ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm ${!searchOpen && view.kind === 'liked' ? 'bg-neutral-100 font-semibold dark:bg-neutral-800' : 'hover:bg-neutral-100 dark:hover:bg-neutral-900'}`} onClick={openLikedSongs}>
             <Heart size={18} /> Liked Songs
           </button>
-          <p className='mb-2 mt-5 px-2 text-sm font-medium text-neutral-500'>Discovery</p>
-          {history.length ? history.map(session => (
-            <button
-              aria-current={!searchOpen && view.key === session.key ? 'page' : undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm ${!searchOpen && view.key === session.key ? 'bg-neutral-100 font-semibold dark:bg-neutral-800' : 'hover:bg-neutral-100 dark:hover:bg-neutral-900'}`}
-              key={session.key}
-              onClick={() => {
-                setNavigationOpen(false);
-                clearTimeout(searchDebounce.current);
-                searchReturnRef.current = null;
-                setSearchOpen(false);
-                setSearch('');
-                if (router.asPath === session.key) void getRecommendations();
-                else void router.push(session.key, undefined, { shallow: true });
-              }}
-            >
-              <Image alt='' className='size-8 shrink-0 rounded object-cover' height={32} src={session.albumArt} width={32} /><span className='truncate'>From {session.title}</span>
-            </button>
-          )) : <p className='px-2 pt-2 text-xs leading-5 text-neutral-500'>Your discoveries will appear here.</p>}
+          {history.length > 0 && <section aria-label='Discovery'>
+            <h2 className='mb-2 mt-5 px-2 text-sm font-medium text-neutral-500'>Discovery</h2>
+            {history.map(session => (
+              <button
+                aria-current={!searchOpen && view.key === session.key ? 'page' : undefined}
+                className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm ${!searchOpen && view.key === session.key ? 'bg-neutral-100 font-semibold dark:bg-neutral-800' : 'hover:bg-neutral-100 dark:hover:bg-neutral-900'}`}
+                key={session.key}
+                onClick={() => {
+                  setNavigationOpen(false);
+                  clearTimeout(searchDebounce.current);
+                  searchReturnRef.current = null;
+                  setSearchOpen(false);
+                  setSearch('');
+                  if (router.asPath === session.key) void getRecommendations();
+                  else void router.push(session.key, undefined, { shallow: true });
+                }}
+              >
+                <Image alt='' className='size-8 shrink-0 rounded object-cover' height={32} src={session.albumArt} width={32} /><span className='truncate'>From {session.title}</span>
+              </button>
+            ))}
+          </section>}
         </aside>
 
         <div className='min-w-0 flex-1 pb-36 md:pb-32'>
@@ -656,11 +693,9 @@ export default function Home() {
                   {hasMore && <div aria-hidden='true' className='h-px' ref={loadMoreRef} />}
                 </> : view.kind === 'search' && !search ?
                   <p className='px-3 py-8 text-neutral-500'>Search Spotify to find tracks.</p> :
-                  spotifyApi === null && view.kind === 'liked' ? <div className='mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-14 text-center'>
-                    <Heart size={28} className='text-neutral-400' />
-                    <p className='font-medium'>Your Liked Songs live here</p>
-                    <p className='text-sm text-neutral-500'>Sign in to browse your library, or use Search to explore Spotify.</p>
-                    <button className='rounded-full bg-green-500 px-6 py-2 font-semibold text-black hover:bg-green-400' onClick={signIn}>Sign in with Spotify</button>
+                  spotifyApi === null && view.kind === 'liked' ? <div className='mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-14 text-center text-neutral-600 dark:text-neutral-400'>
+                    <p className='text-sm'>Sign in to view your Liked Songs.</p>
+                    <SignIn />
                   </div> : <p className='px-3 py-8 text-neutral-500'>No tracks found</p>}
           </div>
         </div>
@@ -735,7 +770,7 @@ export default function Home() {
                 <TrackActions track={previewTrack} />
               </div>
               <button aria-expanded={playerExpanded} aria-label={playerExpanded ? 'Hide audio features' : 'Show audio features'} className='flex items-center gap-1 rounded-lg px-1 py-2 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 sm:px-2' onClick={() => setPlayerExpanded(!playerExpanded)}><span className='hidden sm:inline'>Features</span>{playerExpanded ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>
-              <button aria-label='Discover' className='flex items-center justify-center rounded-full bg-green-500 px-2.5 py-2 text-xs font-semibold text-black hover:bg-green-400 max-[360px]:px-1.5 sm:px-4 sm:text-sm' onClick={discover}><Search className='min-[390px]:hidden' size={16} /><span className='max-[389px]:hidden'>Discover</span></button>
+              <button aria-label='Discover' className='flex items-center justify-center rounded-full bg-rabbit px-2.5 py-2 text-xs font-semibold text-black hover:bg-rabbit-hover max-[360px]:px-1.5 sm:px-4 sm:text-sm' onClick={discover}><Search className='min-[390px]:hidden' size={16} /><span className='max-[389px]:hidden'>Discover</span></button>
             </>}
           </div>
         </div>

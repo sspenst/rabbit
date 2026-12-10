@@ -120,14 +120,7 @@ export default function Header({
               />
             </>}
           </a>
-          {spotifyApi === null &&
-            <button
-              className='rounded-full bg-green-500 px-4 py-1.5 font-medium text-black transition hover:bg-green-300'
-              onClick={signIn}
-            >
-              Sign in
-            </button>
-          }
+          {spotifyApi === null && <button className='rounded-full bg-rabbit px-4 py-1.5 font-medium text-black transition hover:bg-rabbit-hover' onClick={signIn}>Sign in</button>}
           <Profile />
         </div>
       </div>

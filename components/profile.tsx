@@ -1,5 +1,5 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { EllipsisVertical, FileText, LogOut, Mail, Monitor, Moon, Shield, Sun } from 'lucide-react';
+import { EllipsisVertical, FileText, LogOut, Mail, Monitor, Moon, Shield, Sun, UserRound } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
@@ -52,13 +52,7 @@ export default function Profile() {
               className={menuItemClassName}
               href={user.external_urls.spotify}
             >
-              <Image
-                alt=''
-                className='w-4 h-4 dark:invert'
-                height={16}
-                src='/Spotify_Icon_RGB_Black.png'
-                width={16}
-              />
+              <UserRound aria-hidden='true' className='w-4 h-4' />
               <span>Profile</span>
             </a>
           </MenuItem>

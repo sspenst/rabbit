@@ -2,6 +2,7 @@ import { SpotifyApi, User } from '@sspenst/spotify-web-api';
 import { createContext } from 'react';
 
 interface MainContextInterface {
+  isAccountActive: () => boolean;
   logOut: () => void;
   mounted: boolean;
   setSpotifyApi: React.Dispatch<React.SetStateAction<SpotifyApi | null | undefined>>;
@@ -12,6 +13,7 @@ interface MainContextInterface {
 }
 
 export const MainContext = createContext<MainContextInterface>({
+  isAccountActive: () => true,
   logOut: () => { return; },
   mounted: false,
   setSpotifyApi: () => { return; },

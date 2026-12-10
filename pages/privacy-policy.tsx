@@ -2,7 +2,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import React from 'react';
 
-const linkClassName = 'text-blue-500 transition hover:text-blue-300 hover:underline';
+const linkClassName = 'underline underline-offset-2 transition hover:text-rabbit';
 const sectionClassName = 'flex flex-col gap-3';
 
 export default function PrivacyPolicy() {

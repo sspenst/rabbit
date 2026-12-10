@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pauseTrack, playTrack } from '../helpers/audioControls.ts';
+import { pauseTrack, playTrack, resetPlayback } from '../helpers/audioControls.ts';
 import { hydrateRecommendations } from '../helpers/enrichTrack.ts';
 
 class FakeAudio {
@@ -30,7 +30,10 @@ globalThis.MediaMetadata = class {
 };
 Object.defineProperty(navigator, 'mediaSession', {
   configurable: true,
-  value: { setActionHandler() { return; } },
+  value: {
+    handlers: new Map(),
+    setActionHandler(action, handler) { this.handlers.set(action, handler); },
+  },
 });
 
 function track(id, audio) {
@@ -136,4 +139,44 @@ test('a late completion does not pause a replay of the same audio', async () => 
   assert.equal(state.current.id, 'selected');
 
   pauseTrack(selected, state.set);
+});
+
+test('ending a session stops playback and removes lock-screen metadata and actions', async () => {
+  const state = stateSetter();
+  const selected = track('selected', new FakeAudio('selected-preview'));
+
+  playTrack(selected, state.set);
+  await Promise.resolve();
+
+  assert.equal(navigator.mediaSession.metadata.title, 'selected');
+  assert.equal(typeof navigator.mediaSession.handlers.get('play'), 'function');
+
+  resetPlayback();
+
+  assert.equal(selected.preview.paused, true);
+  assert.equal(navigator.mediaSession.metadata, null);
+  assert.equal(navigator.mediaSession.handlers.get('play'), null);
+  assert.equal(navigator.mediaSession.handlers.get('pause'), null);
+});
+
+test('a preview finishing after logout cannot restore account playback state', async () => {
+  const state = stateSetter();
+  const selected = track('selected', new FakeAudio('selected-preview'));
+  let finishPlay;
+
+  selected.preview.play = () => {
+    selected.preview.paused = false;
+
+    return new Promise(resolve => { finishPlay = resolve; });
+  };
+
+  playTrack(selected, state.set);
+  resetPlayback();
+  finishPlay();
+  await Promise.resolve();
+
+  assert.equal(selected.preview.paused, true);
+  assert.equal(state.current, undefined);
+  assert.equal(navigator.mediaSession.metadata, null);
+  assert.equal(navigator.mediaSession.handlers.get('play'), null);
 });

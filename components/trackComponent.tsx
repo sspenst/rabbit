@@ -89,7 +89,7 @@ export function TrackInfo({ track }: TrackInfoProps) {
           <span
             className={classNames(
               'truncate',
-              { 'text-green-500': track.preview && previewTrack?.preview === track.preview && !track.preview.paused },
+              { 'text-rabbit': track.preview && previewTrack?.preview === track.preview && !track.preview.paused },
             )}
             title={track.name}
           >
@@ -129,16 +129,17 @@ export function TrackActions({ track }: TrackComponentProps) {
     <>
       {spotifyApi && <button
         aria-label={track.saved ? 'remove from liked songs' : 'add to liked songs'}
-        className={classNames('disabled:text-green-600', track.saved ?
-          'text-green-500 hover:text-green-300' :
+        className={classNames('disabled:text-rabbit', track.saved ?
+          'text-rabbit hover:text-rabbit-hover' :
           'text-neutral-500 hover:text-black dark:hover:text-white'
         )}
         disabled={savingTrackId === track.id}
         onClick={() => saveTrack(track)}
       >
         {track.saved || savingTrackId === track.id ?
-          <svg aria-hidden='true' width='20' height='20' viewBox='0 0 135 135' fill='none' xmlns='http://www.w3.org/2000/svg'>
-            <path d='M5.625 67.5C5.625 33.3281 33.3281 5.625 67.5 5.625C101.672 5.625 129.375 33.3281 129.375 67.5C129.375 101.672 101.672 129.375 67.5 129.375C33.3281 129.375 5.625 101.672 5.625 67.5ZM97.8638 54.1125C98.8631 53.0468 99.4086 51.6342 99.3848 50.1735C99.3611 48.7128 98.77 47.3186 97.7367 46.2859C96.7033 45.2533 95.3087 44.6632 93.8479 44.6405C92.3872 44.6178 90.975 45.1643 89.91 46.1644L56.0981 79.9706L45.4444 69.3225C44.3835 68.2979 42.9626 67.7309 41.4877 67.7437C40.0129 67.7565 38.6021 68.3481 37.5591 69.391C36.5162 70.4339 35.9247 71.8448 35.9118 73.3196C35.899 74.7945 36.466 76.2154 37.4906 77.2763L56.0981 95.8838L97.8638 54.1181V54.1125Z' fill='currentColor' />
+          <svg aria-hidden='true' width='20' height='20' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+            <circle cx='12' cy='12' r='11' fill='currentColor' />
+            <path d='m7 12 3.5 3.5L17 8.5' stroke='black' strokeWidth='2.5' strokeLinecap='round' strokeLinejoin='round' />
           </svg>
           :
           <svg aria-hidden='true' width='20' height='20' viewBox='0 0 135 135' fill='none' xmlns='http://www.w3.org/2000/svg'>
@@ -148,15 +149,14 @@ export function TrackActions({ track }: TrackComponentProps) {
         }
       </button>}
       <a
-        aria-label='listen on Spotify'
-        className='font-bold text-lg w-fit hover:underline text-neutral-500 hover:text-black dark:hover:text-white'
+        aria-label='Open in Spotify'
+        className='size-6 shrink-0 transition-opacity hover:opacity-70'
         href={track.external_urls.spotify}
         rel='noreferrer'
         target='_blank'
       >
-        <svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' strokeWidth={1.5} stroke='currentColor' className='w-5 h-5'>
-          <path strokeLinecap='round' strokeLinejoin='round' d='M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25' />
-        </svg>
+        <Image alt='' className='size-6 dark:hidden' height={24} src='/Spotify_Icon_RGB_Black.png' width={24} />
+        <Image alt='' className='hidden size-6 dark:block' height={24} src='/Spotify_Icon_RGB_White.png' width={24} />
       </a>
     </>
   );
