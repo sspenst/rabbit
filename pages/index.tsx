@@ -53,7 +53,7 @@ export default function Home() {
   const { isAccountActive, setUser, signIn, spotifyApi, user } = useContext(MainContext);
   const [previewTrack, setPreviewTrack] = useState<EnrichedTrack | null>();
   const [results, setResults] = useState<EnrichedTrack[]>();
-  const [view, setView] = useState<ViewState>({ key: '', kind: 'liked', title: 'Liked Songs' });
+  const [view, setView] = useState<ViewState>({ key: '', kind: 'search', title: 'Search' });
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
   const searchReturnRef = useRef<SearchReturnState | null>(null);
@@ -449,6 +449,9 @@ export default function Home() {
 
     if (router.query.id) {
       void getRecommendations();
+    } else if (!spotifyApi) {
+      openSearch();
+      searchReturnRef.current = null;
     } else {
       setView({ key: '', kind: 'liked', title: 'Liked Songs' });
       setResults(undefined);
@@ -550,6 +553,12 @@ export default function Home() {
   }
 
   function closeSearch() {
+    if (!searchReturnRef.current) {
+      searchCatalog('');
+
+      return;
+    }
+
     searchGeneration.current += 1;
     isSearchingRef.current = false;
     clearTimeout(searchDebounce.current);
@@ -594,6 +603,13 @@ export default function Home() {
   }
 
   function openLikedSongs() {
+    if (!spotifyApi) {
+      if (router.asPath !== '/') void router.push('/', undefined, { shallow: true });
+      openSearch();
+
+      return;
+    }
+
     setNavigationOpen(false);
     clearTimeout(searchDebounce.current);
     searchReturnRef.current = null;
@@ -653,10 +669,12 @@ export default function Home() {
           <button aria-current={searchOpen ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm ${searchOpen ? 'bg-neutral-100 font-semibold dark:bg-neutral-800' : 'hover:bg-neutral-100 dark:hover:bg-neutral-900'}`} onClick={openSearch}>
             <Search size={18} /> Search
           </button>
-          <p className='mb-2 mt-5 px-2 text-sm font-medium text-neutral-500'>Your Library</p>
-          <button aria-current={!searchOpen && view.kind === 'liked' ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm ${!searchOpen && view.kind === 'liked' ? 'bg-neutral-100 font-semibold dark:bg-neutral-800' : 'hover:bg-neutral-100 dark:hover:bg-neutral-900'}`} onClick={openLikedSongs}>
-            <Heart size={18} /> Liked Songs
-          </button>
+          {spotifyApi && <>
+            <p className='mb-2 mt-5 px-2 text-sm font-medium text-neutral-500'>Your Library</p>
+            <button aria-current={!searchOpen && view.kind === 'liked' ? 'page' : undefined} className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm ${!searchOpen && view.kind === 'liked' ? 'bg-neutral-100 font-semibold dark:bg-neutral-800' : 'hover:bg-neutral-100 dark:hover:bg-neutral-900'}`} onClick={openLikedSongs}>
+              <Heart size={18} /> Liked Songs
+            </button>
+          </>}
           {history.length > 0 && <section aria-label='Discovery'>
             <h2 className='mb-2 mt-5 px-2 text-sm font-medium text-neutral-500'>Discovery</h2>
             {history.map(session => (
@@ -692,11 +710,12 @@ export default function Home() {
                   {isSearching && <div role='status' aria-label='Loading more tracks'>{Array.from({ length: 3 }, (_, index) => <SkeletonTrack key={index} />)}</div>}
                   {hasMore && <div aria-hidden='true' className='h-px' ref={loadMoreRef} />}
                 </> : view.kind === 'search' && !search ?
-                  <p className='px-3 py-8 text-neutral-500'>Search Spotify to find tracks.</p> :
-                  spotifyApi === null && view.kind === 'liked' ? <div className='mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-14 text-center text-neutral-600 dark:text-neutral-400'>
+                  spotifyApi === null ? <div className='mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-14 text-center text-neutral-600 dark:text-neutral-400'>
+                    <p className='text-sm'>Search Spotify to find tracks.</p>
                     <p className='text-sm'>Sign in to view your Liked Songs.</p>
                     <SignIn />
-                  </div> : <p className='px-3 py-8 text-neutral-500'>No tracks found</p>}
+                  </div> : <p className='px-3 py-8 text-neutral-500'>Search Spotify to find tracks.</p> :
+                  <p className='px-3 py-8 text-neutral-500'>No tracks found</p>}
           </div>
         </div>
       </div>
