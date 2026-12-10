@@ -710,9 +710,8 @@ export default function Home() {
                   {isSearching && <div role='status' aria-label='Loading more tracks'>{Array.from({ length: 3 }, (_, index) => <SkeletonTrack key={index} />)}</div>}
                   {hasMore && <div aria-hidden='true' className='h-px' ref={loadMoreRef} />}
                 </> : view.kind === 'search' && !search ?
-                  spotifyApi === null ? <div className='mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-14 text-center text-neutral-600 dark:text-neutral-400'>
-                    <p className='text-sm'>Search Spotify to find tracks.</p>
-                    <p className='text-sm'>Sign in to view your Liked Songs.</p>
+                  spotifyApi === null ? <div className='mx-auto flex max-w-lg flex-col items-center gap-4 px-6 py-14 text-center text-neutral-600 dark:text-neutral-400'>
+                    <p className='text-sm'>Search Spotify to find tracks. Sign in to view your Liked Songs.</p>
                     <SignIn />
                   </div> : <p className='px-3 py-8 text-neutral-500'>Search Spotify to find tracks.</p> :
                   <p className='px-3 py-8 text-neutral-500'>No tracks found</p>}
