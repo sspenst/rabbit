@@ -692,7 +692,7 @@ export default function Home() {
                   else void router.push(session.key, undefined, { shallow: true });
                 }}
               >
-                <Image alt='' className='size-8 shrink-0 rounded object-cover' height={32} src={session.albumArt} width={32} /><span className='truncate'>From {session.title}</span>
+                <Image alt='' className='size-8 shrink-0 rounded-[4px] object-contain lg:rounded-[8px]' height={32} src={session.albumArt} width={32} /><span className='truncate'>From {session.title}</span>
               </button>
             ))}
           </section>}
@@ -768,8 +768,8 @@ export default function Home() {
         <div className='mx-auto grid h-17 w-full max-w-6xl shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 sm:h-18 sm:gap-4 sm:px-6'>
           <div className='flex min-w-0 max-w-96 items-center gap-2 sm:gap-3'>
             {previewTrack ? <>
-              <button aria-label={`View album art for ${previewTrack.name}`} className='shrink-0 rounded-md' onClick={() => setPlayerImageOpen(true)}>
-                <Image alt='' className='size-10 rounded-md object-cover sm:size-12' height={48} src={playerArt} width={48} />
+              <button aria-label={`View album art for ${previewTrack.name}`} className='shrink-0 rounded-[4px] lg:rounded-[8px]' onClick={() => setPlayerImageOpen(true)}>
+                <Image alt='' className='size-10 rounded-[4px] object-contain sm:size-12 lg:rounded-[8px]' height={48} src={playerArt} width={48} />
               </button>
               <div className='flex min-w-0 w-fit max-w-80 flex-[0_1_auto] items-center gap-3'>
                 <div className='min-w-0 w-fit max-w-56 flex-[0_1_auto]'>
@@ -780,7 +780,7 @@ export default function Home() {
                   <TrackActions track={previewTrack} />
                 </div>
               </div>
-            </> : <><div className='flex size-10 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-400 dark:bg-neutral-800'><Play size={18} /></div><p className='truncate text-sm text-neutral-500'>Choose a track</p></>}
+            </> : <><div className='flex size-10 shrink-0 items-center justify-center rounded-[4px] bg-neutral-100 text-neutral-400 dark:bg-neutral-800 lg:rounded-[8px]'><Play size={18} /></div><p className='truncate text-sm text-neutral-500'>Choose a track</p></>}
           </div>
           <button aria-label={isPlaying ? 'Pause preview' : 'Play preview'} className='flex size-10 items-center justify-center rounded-full bg-black text-white disabled:opacity-30 dark:bg-white dark:text-black' disabled={!previewTrack?.preview} onClick={() => previewTrack && (isPlaying ? pauseTrack(previewTrack, setPreviewTrack) : playTrack(previewTrack, setPreviewTrack))}>{isPlaying ? <Pause size={18} fill='currentColor' /> : <Play size={18} fill='currentColor' />}</button>
           <div className='flex min-w-0 items-center justify-end gap-0.5 sm:gap-2'>

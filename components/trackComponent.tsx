@@ -54,7 +54,7 @@ export function TrackInfo({ track }: TrackInfoProps) {
     }}>
       <Image
         alt={track.name}
-        className='w-12 h-12 rounded'
+        className='w-12 h-12 rounded-[4px] object-contain lg:rounded-[8px]'
         height={48}
         onClick={e => {
           e.stopPropagation();
