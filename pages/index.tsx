@@ -112,6 +112,10 @@ export default function Home() {
 
         if (!isAccountActive() || generation !== searchGeneration.current) return;
 
+        if (!page) {
+          throw new Error('Spotify Liked Songs are temporarily unavailable.');
+        }
+
         const rawTracks = page.items.map(item => item.track) as Track[];
 
         tracks = await enrichTracks(rawTracks, spotifyApi);
@@ -120,6 +124,10 @@ export default function Home() {
         const response = await spotifyApi.search(q, ['track'], undefined, searchLimit, offset);
 
         if (!isAccountActive() || generation !== searchGeneration.current) return;
+
+        if (!response) {
+          throw new Error('Spotify search is temporarily unavailable.');
+        }
 
         const rawTracks = response.tracks.items as Track[];
 
@@ -376,6 +384,10 @@ export default function Home() {
 
       if (!isAccountActive() || generation !== searchGeneration.current) return;
 
+      if (!recommendations) {
+        throw new Error('Spotify recommendations are temporarily unavailable.');
+      }
+
       const newRecommendations = await enrichTracks(recommendations.tracks as Track[], spotifyApi);
 
       if (!isAccountActive() || generation !== searchGeneration.current) {
@@ -426,7 +438,7 @@ export default function Home() {
 
     if (spotifyApi && user === undefined) {
       void spotifyApi.currentUser.profile().then(profile => {
-        if (!cancelled && isAccountActive()) {
+        if (profile && !cancelled && isAccountActive()) {
           setUser(profile);
         }
       });

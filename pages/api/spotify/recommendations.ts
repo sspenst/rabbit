@@ -42,7 +42,17 @@ export default async function handler(
   try {
     const spotifyApi = getSpotifyServerApi();
     const track = await spotifyApi.tracks.get(id);
+
+    if (!track) {
+      throw new Error('Spotify returned no seed track.');
+    }
+
     const features = await spotifyApi.tracks.audioFeatures(id);
+
+    if (!features) {
+      throw new Error('Spotify returned no audio features.');
+    }
+
     const featureParams: Record<string, number> = {};
 
     audioFeatureProperties.forEach(property => {
@@ -64,6 +74,10 @@ export default async function handler(
       seed_tracks: [track.id],
       ...featureParams,
     } as RecommendationsRequest);
+
+    if (!recommendations) {
+      throw new Error('Spotify returned no recommendations.');
+    }
 
     const recommendedTracks = recommendations.tracks.filter(recommendation => recommendation.id !== track.id) as Track[];
 
