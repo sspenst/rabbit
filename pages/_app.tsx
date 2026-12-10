@@ -5,10 +5,11 @@ import type { AppProps } from 'next/app';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { ThemeProvider } from 'next-themes';
-import React, { useEffect, useRef, useState } from 'react';
-import { Toaster } from 'react-hot-toast';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { toast, Toaster } from 'react-hot-toast';
 import Header from '../components/header';
 import { MainContext } from '../contexts/mainContext';
+import { resetPlayback } from '../helpers/audioControls';
 
 const spotifyClientId = 'a16d23f0a5e34c73b8719bd006b90464';
 const spotifyScopes = ['user-library-read', 'user-library-modify'];
@@ -18,20 +19,34 @@ export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter();
   const spotifyAuthApi = useRef<SpotifyApi | undefined>(undefined);
   const authGeneration = useRef(0);
+  const accountGeneration = useRef(0);
+  const [accountKey, setAccountKey] = useState(0);
   const [spotifyApi, setSpotifyApi] = useState<SpotifyApi | null>();
   const [user, setUser] = useState<User>();
+
+  const isAccountActive = useCallback(() => accountKey === accountGeneration.current, [accountKey]);
+
+  function clearAccountState() {
+    accountGeneration.current += 1;
+    setAccountKey(accountGeneration.current);
+    resetPlayback();
+    toast.remove();
+    setUser(undefined);
+  }
 
   function logOut() {
     // Clear credentials before navigating, since route changes restore a saved session.
     authGeneration.current += 1;
+    clearAccountState();
     spotifyAuthApi.current?.logOut();
     sessionStorage.removeItem('rabbit:sign-in-return');
     setSpotifyApi(null);
-    setUser(undefined);
     void router.replace('/', undefined, { shallow: true });
   }
 
   function signIn() {
+    authGeneration.current += 1;
+    clearAccountState();
     sessionStorage.setItem('rabbit:sign-in-return', router.asPath);
     void spotifyAuthApi.current?.authenticate();
   }
@@ -88,6 +103,7 @@ export default function App({ Component, pageProps }: AppProps) {
   return (
     <ThemeProvider attribute='class' enableSystem>
       <MainContext.Provider value={{
+        isAccountActive,
         logOut: logOut,
         mounted: mounted,
         setSpotifyApi: setSpotifyApi,
@@ -103,16 +119,16 @@ export default function App({ Component, pageProps }: AppProps) {
         <Toaster position='bottom-center' toastOptions={{
           icon: null,
           style: {
-            backgroundColor: 'rgb(59 130 246)',
+            backgroundColor: 'var(--color-rabbit)',
             borderRadius: '0.75rem',
-            color: 'white',
+            color: 'black',
             paddingLeft: '20px',
             paddingRight: '20px',
           },
         }} />
         {router.pathname !== '/' && <Header />}
         <main>
-          <Component {...pageProps} />
+          <Component key={accountKey} {...pageProps} />
         </main>
       </MainContext.Provider>
       <Analytics />

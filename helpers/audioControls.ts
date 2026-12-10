@@ -3,6 +3,18 @@ import type { EnrichedTrack } from './enrichTrack';
 let activePreview: HTMLAudioElement | null = null;
 let playbackRequest = 0;
 
+export function resetPlayback() {
+  playbackRequest += 1;
+  activePreview?.pause();
+  activePreview = null;
+
+  if (typeof navigator !== 'undefined' && navigator.mediaSession) {
+    navigator.mediaSession.metadata = null;
+    navigator.mediaSession.setActionHandler('play', null);
+    navigator.mediaSession.setActionHandler('pause', null);
+  }
+}
+
 export function playTrack(
   track: EnrichedTrack,
   setPreviewTrack: React.Dispatch<React.SetStateAction<EnrichedTrack | null | undefined>>,
